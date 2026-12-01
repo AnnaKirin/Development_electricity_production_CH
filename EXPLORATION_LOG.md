@@ -114,3 +114,38 @@ Solar has only 30 years of production data, from 1990.
 - Both charts end in 2025, the last year of the statistics file.
 - Alternatives rejected: both in MW (loses the production story), both in TWh (canton TWh would be an estimate from national full-load hours), keeping both units (reader must notice the unit change).
 - Cost: chart 02 no longer shows that total production grew; it shows only the mix.
+
+
+Methodological note: Historical capacity is reconstructed using the register of plants operating today. Decommissioned plants are not included. Historical distributions therefore represent the capacity evolution of currently operating plants, rather than the complete historical electricity-generation infrastructure of Switzerland. It is not a complete historical capacity of Switzerland.
+
+## 2026-12-01 - infographic5.py / infographic6.py: final B.2 page
+
+**Data decisions**
+1. Both charts start in 1970: the statistics have no hydro split before 1970.
+2. Natural gas, crude oil and waste are one group "Fossil + waste" (replaces decision 4).
+   Chart 02 uses Production_other_total_GWh, because fossil and waste are only split from 1990.
+3. Wind is left out: 0.2% of production in 2025, and it leads no canton.
+4. Map years 1970, 1980, 2000, 2014, 2022, 2025. 2010 and 2018 were dropped (fewest changes).
+5. Map colour = technology with most installed MW up to that year. Black edge = leader changed since last map.
+6. Chart 02 end labels are whole % that add up to 100 (largest remainder rounding).
+
+**Design decisions (InfVis)**
+7. Colours are checked with a colour-blind simulation (Machado 2009). The smallest distance is 23.0.
+   Hydro #73a9d8, Nuclear #a64d8f, Fossil + waste #6b4a2b, Biomass #a6d96a, Solar PV #ec7813, No plants #9e9e9e.
+8. No legend: technology names are shown once, as labels with lines on the maps, in the technology colour.
+9. Only 3 font sizes (20 / 14 / 11 px). No grey panels (common region not used).
+10. Y-axis shows only 25 / 50 / 75%; 0 and 100% are the chart edges (data-ink).
+
+**Known limits (InfVis evaluation; for the report, not on the page)**
+- Closed plants are missing (truthfulness, Cairo). The plant register lists only plants that operate today,
+  so older maps are incomplete. Example: Mühleberg (BE, nuclear, closed 2019) does not appear on the
+  1980-2014 maps. The sources line states this in bold; the page has no room for more.
+- Area bias. Large cantons such as GR and VS fill much of the map, so hydropower looks more important
+  than its share of cantons or capacity. The maps are kept as they are.
+- Winner takes all. Each canton shows only its leading technology, so a lead of 51% and one of 99%
+  look the same. This keeps the story simple but hides how strong the lead is.
+- Shares hide growth. Chart 02 shows each year as 100%, so the large rise in total production since
+  1970 is not visible (see also the 2026-11-25 entry).
+
+**Code**
+11. infographic6.py is a refactor of 5 with the same output (SVG compared): small functions, one main().
