@@ -121,7 +121,8 @@ def note_for(i):
     if y == 2014:
         return f"Solar PV leads {int((wide[f'L{i}'] == 'Solar PV').sum())} cantons"
     if y == YEARS[-1]:
-        return f"{int(wide[f'C{i}'].sum())} cantons changed since {YEARS[i - 1]}"
+        new_pv = int(((wide[f"C{i}"] == 1) & (wide[f"L{i}"] == "Solar PV")).sum())
+        return f"+{new_pv} cantons led by Solar PV since {YEARS[i - 1]}"
     return ""
 
 

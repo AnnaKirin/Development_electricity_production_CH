@@ -129,6 +129,21 @@ Methodological note: Historical capacity is reconstructed using the register of 
 5. Map colour = technology with most installed MW up to that year. Black edge = leader changed since last map.
 6. Chart 02 end labels are whole % that add up to 100 (largest remainder rounding).
 
+**Title numbers and checks (from the script output, added 2026-12-02)**
+- Title: "Solar PV capacity leads in 15 of 26 cantons in 2025, but hydropower and nuclear still generate
+  83% of Switzerland's electricity". 83% = hydropower 37.5 + nuclear 18.4 TWh of 67.5 TWh (2025).
+- Cantons per leading technology (each map year sums to 26):
+
+| | 1970 | 1980 | 2000 | 2014 | 2022 | 2025 |
+|---|---|---|---|---|---|---|
+| Hydropower | 24 | 22 | 21 | 16 | 14 | 9 |
+| Nuclear | 0 | 2 | 2 | 2 | 2 | 2 |
+| Fossil + waste | 1 | 1 | 3 | 2 | 1 | 0 |
+| Solar PV | 0 | 0 | 0 | 6 | 9 | 15 |
+| No recorded plants | 1 | 1 | 0 | 0 | 0 | 0 |
+
+- Chart 02 groups + wind = net production + storage pumps: 67,522 = 67,522 GWh (2025).
+
 **Design decisions (InfVis)**
 7. Colours are checked with a colour-blind simulation (Machado 2009). The smallest distance is 23.0.
    Hydro #73a9d8, Nuclear #a64d8f, Fossil + waste #6b4a2b, Biomass #a6d96a, Solar PV #ec7813, No plants #9e9e9e.
@@ -149,3 +164,47 @@ Methodological note: Historical capacity is reconstructed using the register of 
 
 **Code**
 11. infographic6.py is a refactor of 5 with the same output (SVG compared): small functions, one main().
+
+## 2026-12-02 - Final B.1 figures: infographic2.py and exploration.py D1
+
+The two B.1 exploration graphics are in `final_exploration/`:
+Figure 1 = `infographic2` (new capacity per canton and period), Figure 2 = `figD1_generation_twh` (generation in TWh).
+
+**Figure 1 - infographic2.py**
+- Eight canton maps, one per period: 1900-1919, 1920-1939, 1940-1959, 1960-1979, 1980-1999, 2000-2009,
+  2010-2019, 2020-2026. Colour = MW of plants commissioned in that period (not total operating capacity),
+  in 5 classes: no new plants, under 10, 10-100, 100-500, 500 MW or more. The canton with the most new MW is named.
+- Bars below: national new MW per period, by technology (Hydro, Nuclear, Solar, Wind, Other).
+- Periods differ in length; 2026 is a part year.
+
+| Period | New MW | Plants | Top canton (MW) |
+|---|---|---|---|
+| 1900-1919 | 482 | 41 | AG (166) |
+| 1960-1979 | 9,387 | 109 | GR (1,560) |
+| 1980-1999 | 1,898 | 466 | AG (1,264) |
+| 2000-2009 | 553 | 4,219 | VS (85) |
+| 2010-2019 | 3,332 | 93,711 | BE (577) |
+| 2020-2026 | 7,533 | 240,811 | VS (1,247) |
+
+- Two building waves: dams and nuclear in 1960-1979, solar (many small plants) in 2010-2026.
+- Checks: canton sums equal national sums in every period; every canton has a shape;
+  17 plants built before 1900 (65 MW) are left out.
+- Code: refactored into small functions with one main() (output compared before and after).
+  Canton shapes are stored once by name (the run took minutes before, now about 5 s), and the
+  border lines are simplified for drawing only (PDF 14.5 MB -> 0.37 MB).
+
+**Figure 2 - exploration.py D1**
+- exploration.py changes: old Figure A (capacity per year) removed; B, C, D renamed to A, B, C.
+  New D1 (generation in TWh) and D2 (share in %), stacked areas, 1960-2025, saved as separate files.
+- Bands: Hydro (not split, 1960-1969), Hydro run-of-river, Hydro storage, Nuclear, Fossil + waste
+  (Production_other_total_GWh), Biomass, Wind, Photovoltaic.
+  Before 1970 hydro = net production + storage pumps - nuclear - other.
+  Before 1990 "Fossil + waste" also holds biomass, wind and solar.
+- Total generation (net production + storage pumps): 20.7 TWh (1960), 34.9 (1970), 54.1 (1990), 67.5 (2025).
+- Check 7: the bands add up to net production + storage pumps; largest gap 1 GWh (rounding).
+- Design (InfVis): thin lines with notes at 1970 and 1990 mark the split years, so colour jumps
+  are not read as real changes (truthfulness); legend order matches the band order; axes drawn
+  above the areas; no y gridlines; thin dashed x gridlines; x labels every 10 years + 2025;
+  y labels 0/20/40/60/80 TWh (D1) and 25/50/75% (D2); units only in the axis titles (redundancy).
+
+**B.1 text**: `B1_TEXT.md` (454 words without sources).
