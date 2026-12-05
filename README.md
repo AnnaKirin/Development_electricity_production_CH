@@ -114,7 +114,7 @@ Together the three figures led to the insight above.
 
 | Folder / file | Content |
 |---|---|
-| `data/` | raw downloads + their README (sources, download date) |
+| `data/` | raw downloads |
 | `cleaned_data/` | cleaned files used by all scripts |
 | `scripts/plants_dataset_etl.ipynb` | cleans the plant register |
 | `scripts/fig1_capacity_maps.py` | Figure 1 |
