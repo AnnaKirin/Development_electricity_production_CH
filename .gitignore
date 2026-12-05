@@ -1,6 +1,3 @@
-# generated charts (rebuild with the scripts)
-figures/
-
 # system and editor files
 .DS_Store
 .idea/
@@ -9,11 +6,10 @@ __pycache__/
 .ipynb_checkpoints/
 .venv/
 
-# data (large; download links belong in the README)
-raw_data/
-
 # private / course files
 ProjectRequirements.md
 Notes.md
 B1_TEXT_old.md
-
+Files_to_upload/
+exploration_stage_private/
+EXPLORATION_LOG.md

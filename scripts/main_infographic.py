@@ -1,4 +1,4 @@
-"""Infographic 6: one A4 landscape page, static (refactored copy of infographic 5, same output).
+"""Main infographic (B.2): one A4 landscape page, static (refactored copy of infographic 5, same output).
 
 01  Which technology leads each canton through time: 6 small maps in 2 rows (1970, 1980, 2000 | 2014, 2022, 2025).
     Colour = technology with the most installed MW in the canton, counting plants commissioned up to that year.
@@ -7,25 +7,28 @@
 02  National production mix: 100% stacked area, share of each year's TWh by technology (1970-2025).
     Same groups and colours as the maps. Thin white lines mark the map years and 25% / 75%.
 
-Run:    .venv/bin/python infographic6.py
-Output: figures/infographic6.pdf and figures/infographic6.png
+Run:    .venv/bin/python main_infographic.py
+Output: figures/main_infographic.pdf and figures/main_infographic.png
 Reads only cleaned_data/.
 """
 import itertools
 import json
 import math
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 import altair as alt
+import vl_convert as vlc
 import numpy as np
 import pandas as pd
 
 # ------------------------------------------------------------------ CONSTANTS
-BASE = Path(__file__).parent
-DATA = BASE / "cleaned_data"
-OUT = BASE / "figures"
-OUT_NAME = "infographic6"
+BASE = Path(__file__).resolve().parent     # scripts
+DATA = BASE.parent / "cleaned_data"        # project folder / cleaned_data
+OUT = BASE.parent / "figures"              # project folder / figures
+OUT_NAME = "main_infographic"
+PX_TO_PT = 0.75                            # 96 px per inch on screen, 72 pt per inch in a PDF
 
 PAGE_W, PAGE_H = 1123, 794                 # A4 landscape at 96 dpi
 PAD = 29
@@ -272,9 +275,13 @@ def canton_map(wide, i, extra_layers):
     fill = alt.Chart(SHAPES).mark_geoshape(stroke="white", strokeWidth=0.5).transform_lookup(
         lookup="properties.KANTONSNUM", from_=lookup(f"L{i}")).encode(
         color=alt.Color(f"L{i}:N", scale=TECH_SCALE, legend=None))
+    # slight white edge under the black one, only on Fossil + waste cantons (dark fill hides the black edge)
+    halo = alt.Chart(SHAPES).mark_geoshape(fill=None, stroke="white", strokeWidth=1.8).transform_lookup(
+        lookup="properties.KANTONSNUM", from_=alt.LookupData(wide, "KANTONSNUM", [f"C{i}", f"L{i}"])
+        ).transform_filter(f"datum.C{i} == 1 && datum.L{i} == '{FW}'")
     edge = alt.Chart(SHAPES).mark_geoshape(fill=None, stroke="black", strokeWidth=1).transform_lookup(
         lookup="properties.KANTONSNUM", from_=lookup(f"C{i}")).transform_filter(f"datum.C{i} == 1")
-    return alt.layer(fill, edge, *extra_layers, year_label(YEARS[i])).project("mercator").properties(
+    return alt.layer(fill, halo, edge, *extra_layers, year_label(YEARS[i])).project("mercator").properties(
         width=CELL_W, height=MAP_H, view=NO_FRAME)
 
 
@@ -389,7 +396,7 @@ def text_parts(wide, stats):
                        f"but hydropower and nuclear still generate {hydro_nuclear}% of Switzerland's electricity",
                        TITLE_SIZE, weight="bold")
     subtitle1 = text_block("Largest installed electricity capacity (MW) by canton (selected snapshots). "
-                           "Black edge - technology leader changed since last map.", HEADING_SIZE)
+                           "Black edge: the technology with most capacity changed since the last map.", HEADING_SIZE)
     subtitle2 = text_block("The electricity generation mix. Share of annual electricity generation (%).",
                            HEADING_SIZE, height=HEADING_SIZE * 1.3 - 6)      # 6 px closer to the chart
     footer = mixed_line([("Sources: BFE/Pronovo plant register (", False),
@@ -483,8 +490,17 @@ def main():
     run_checks(plants, stats, features, wide, generation_mix(stats))
     OUT.mkdir(exist_ok=True)
     page.save(OUT / f"{OUT_NAME}.png", scale_factor=2)
-    page.save(OUT / f"{OUT_NAME}.pdf")
+    save_pdf(page, OUT / f"{OUT_NAME}.pdf")
     print(f"saved figures/{OUT_NAME}.pdf and .png")
+
+
+def save_pdf(chart, path):
+    """PDF at true size: 1 px = 0.75 pt, so the 1123 x 794 px page becomes A4 (842 x 595 pt).
+    Altair's scale_factor is ignored for PDF, so the SVG width/height are scaled instead."""
+    svg = vlc.vegalite_to_svg(chart.to_dict())
+    svg = re.sub(r'width="([\d.]+)" height="([\d.]+)"',
+                 lambda m: f'width="{float(m[1]) * PX_TO_PT}" height="{float(m[2]) * PX_TO_PT}"', svg, count=1)
+    path.write_bytes(vlc.svg_to_pdf(svg))
 
 
 if __name__ == "__main__":

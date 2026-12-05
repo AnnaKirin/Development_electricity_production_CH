@@ -3,22 +3,25 @@
 One A4 landscape page, static. Small multiples: one canton map per period.
 Colour = NEW capacity commissioned in that period (MW), not total operating capacity.
 
-Run:  .venv/bin/python infographic2.py
-Output: figures/infographic2.pdf and figures/infographic2.png
+Run:  .venv/bin/python fig1_capacity_maps.py
+Output: figures/fig1_capacity_maps.pdf and figures/fig1_capacity_maps.png
 Reads only cleaned_data/.
 """
 import bisect
 import json
 import math
+import re
 import textwrap
 from pathlib import Path
 
 import altair as alt
+import vl_convert as vlc
 import pandas as pd
 
-BASE = Path(__file__).parent
+BASE = Path(__file__).resolve().parent.parent   # project folder
 DATA = BASE / "cleaned_data"
 OUT = BASE / "figures"
+PX_TO_PT = 0.75                            # 96 px per inch on screen, 72 pt per inch in a PDF
 PLANTS_FILE = DATA / "Plants_cleaned.csv"
 CANTONS_FILE = DATA / "swissBOUNDARIES3D_1_3_TLM_KANTONSGEBIET.geojson"
 
@@ -48,6 +51,8 @@ CANTON_BY_NUM = dict(enumerate(
 PERIODS = [(1900, 1919), (1920, 1939), (1940, 1959), (1960, 1979),
            (1980, 1999), (2000, 2009), (2010, 2019), (2020, 2026)]
 PERIOD_LABELS = [f"{first}–{last}" for first, last in PERIODS]
+# The bars use decades, labelled "1900s" so the labels fit inside the bars; the 2020s run to 2026.
+DECADE_LABELS = [f"{start}s" for start in range(PERIODS[0][0], PERIODS[-1][1] + 1, 10)]
 
 OTHER = "Other"
 TECH_BY_SUBCATEGORY = {"Hydroelectric power": "Hydro", "Nuclear energy": "Nuclear",
@@ -109,6 +114,10 @@ def canton_classes(new):
         wide[f"b{i}"] = mw.map(capacity_class)
         wide[f"mw{i}"] = mw.fillna(0).round(0)
     return wide
+
+
+def decade_of(year):
+    return f"{year - year % 10}s"
 
 
 def national_totals(plants):
@@ -245,10 +254,13 @@ def legend():
 
 
 # ------------------------------------------------------------------ NATIONAL BARS (time x capacity x technology)
-def national_bars(plants, national):
+def national_bars(plants):
+    """New MW per decade and technology for all of Switzerland, with the decade total on top."""
     techs = list(TECH_COLOURS)
-    by_tech = plants.groupby(["Period", "Group"], as_index=False)["MW"].sum()
-    x = alt.X("Period:N", sort=PERIOD_LABELS, title=None,
+    plants = plants.assign(Decade=plants["Year"].map(decade_of))
+    by_tech = plants.groupby(["Decade", "Group"], as_index=False)["MW"].sum()
+    by_decade = plants.groupby("Decade", as_index=False)["MW"].sum()
+    x = alt.X("Decade:N", sort=DECADE_LABELS, title=None,
               scale=alt.Scale(paddingInner=BAR_GAP, paddingOuter=0), axis=alt.Axis(labelAngle=0, labelFontSize=11, ticks=False))
     bars = alt.Chart(by_tech).mark_bar().encode(
         x=x,
@@ -258,12 +270,12 @@ def national_bars(plants, national):
                         legend=alt.Legend(orient="right", labelFontSize=11, symbolType="square", symbolSize=150)),
         order=alt.Order("order:Q")).transform_calculate(
         order="indexof(" + json.dumps(techs) + ", datum.Group)")
-    totals = alt.Chart(national.reset_index()).mark_text(dy=-6, baseline="bottom", fontSize=10, fontWeight="bold",
+    totals = alt.Chart(by_decade).mark_text(dy=-6, baseline="bottom", fontSize=10, fontWeight="bold",
                                                          color=INK).encode(
         x=x, y="MW:Q", text=alt.Text("MW:Q", format=",.0f"))
     return (bars + totals).properties(
         width=W - BAR_LEGEND_ROOM, height=BARS_H,
-        title=alt.TitleParams("New MW added in each period, by technology.", anchor="start", fontSize=13,
+        title=alt.TitleParams("New capacity (MW) added per decade in Switzerland, by technology.", anchor="start", fontSize=13,
                               fontWeight="bold"))
 
 
@@ -277,12 +289,12 @@ def text_block(lines, chars, size=11, color=INK, weight="normal"):
 
 
 def title():
-    return text_block(["The Geographical Development of Electricity Infrastructure in Switzerland (1900–2026)"],
+    return text_block(["Figure 1: The Development of Electricity Infrastructure in Switzerland (1900–2026)"],
                       120, size=22, weight="bold")
 
 
 def maps_subtitle():
-    return text_block(["New capacity built in each period, by canton (MW). The named canton built the most."],
+    return text_block(["New capacity (MW) by canton and period. The named canton built the most in that period."],
                       140, size=13, weight="bold")
 
 
@@ -312,9 +324,18 @@ def build_page(parts):
 
 def save(page):
     OUT.mkdir(exist_ok=True)
-    page.save(OUT / "infographic2.png", scale_factor=2)
-    page.save(OUT / "infographic2.pdf")
-    print("saved figures/infographic2.pdf and .png")
+    page.save(OUT / "fig1_capacity_maps.png", scale_factor=2)
+    save_pdf(page, OUT / "fig1_capacity_maps.pdf")
+    print("saved figures/fig1_capacity_maps.pdf and .png")
+
+
+def save_pdf(chart, path):
+    """PDF at true size: 1 px = 0.75 pt, so the page fits A4.
+    Altair's scale_factor is ignored for PDF, so the SVG width/height are scaled instead."""
+    svg = vlc.vegalite_to_svg(chart.to_dict())
+    svg = re.sub(r'width="([\d.]+)" height="([\d.]+)"',
+                 lambda m: f'width="{float(m[1]) * PX_TO_PT}" height="{float(m[2]) * PX_TO_PT}"', svg, count=1)
+    path.write_bytes(vlc.svg_to_pdf(svg))
 
 
 def main():
@@ -333,7 +354,7 @@ def main():
         without_config(maps_subtitle()),
         legend(),
         map_grid(cantons, wide, national, top, canton_centres(cantons)),
-        national_bars(plants, national),
+        national_bars(plants),
         without_config(footer()),
     ])
     # Shapes stored once by name: inline copies made every chart step copy 7 MB (minutes to run).
