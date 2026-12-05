@@ -8,7 +8,7 @@ Uses the data and drawing helpers of fig1_capacity_maps.py, fig2_capacity_by_dec
 fig3_generation_by_technology.py (same folder).
 
 Run:  .venv/bin/python scripts/build_exploration_pages.py
-Output: figures/B1_page1_figure1.pdf and B1_page2_figures2_3.pdf
+Output: figures/B1_page1_figure1.pdf and B1_page2_figures2_3.pdf, plus a .png of each
 Reads only cleaned_data/.
 """
 import json
@@ -217,8 +217,9 @@ def prefix_ids(svg, prefix):
     return re.sub(r'(id="|url\(#|href="#)', rf'\1{prefix}', svg)
 
 
-def a4_pdf(parts, path):
-    """Place SVG parts (svg, top y in px) on one exact A4 landscape page with a white sheet."""
+def a4_page(parts, width, height):
+    """Place SVG parts (svg, top y in px) on one A4 landscape page with a white sheet.
+    width and height set the output size: points for the PDF, pixels for the PNG."""
     inner = []
     for k, (svg, y) in enumerate(parts):
         w, h = svg_size(svg)
@@ -226,10 +227,19 @@ def a4_pdf(parts, path):
             raise ValueError(f"part {k + 1} is {w:.0f} px wide, wider than A4 ({PAGE_W:.0f} px)")
         body = prefix_ids(re.sub(r"^<\?xml[^>]*>\s*", "", svg), f"p{k}_")
         inner.append(re.sub(r"<svg", f'<svg x="0" y="{y:.2f}"', body, count=1))
-    page = (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
-            f'width="{A4_W_PT}" height="{A4_H_PT}" viewBox="0 0 {PAGE_W:.2f} {PAGE_H:.2f}">'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+            f'width="{width}" height="{height}" viewBox="0 0 {PAGE_W:.2f} {PAGE_H:.2f}">'
             f'<rect width="{PAGE_W:.2f}" height="{PAGE_H:.2f}" fill="white"/>{"".join(inner)}</svg>')
-    path.write_bytes(vlc.svg_to_pdf(page))
+
+
+def a4_pdf(parts, path):
+    """Exact A4 landscape PDF page."""
+    path.write_bytes(vlc.svg_to_pdf(a4_page(parts, A4_W_PT, A4_H_PT)))
+
+
+def a4_png(parts, path, scale=2):
+    """PNG of the same page, 1123 x 794 px times scale (same as the other figure PNGs)."""
+    path.write_bytes(vlc.svg_to_png(a4_page(parts, f"{PAGE_W:.2f}", f"{PAGE_H:.2f}"), scale=scale))
 
 
 def page_box(path):
@@ -266,18 +276,22 @@ def main():
 
     # Page 1: the map row gap and the 2 part gaps grow together (3 px of height per px of gap).
     page1, _ = fit(lambda gap: figure1(maps, gap), PAGE_H, 12, 3)
+    parts1 = [(page1, 0)]
     path1 = OUT / "B1_page1_figure1.pdf"
-    a4_pdf([(page1, 0)], path1)
+    a4_pdf(parts1, path1)
+    a4_png(parts1, path1.with_suffix(".png"))
 
     # Page 2: each figure fills its block; the chart height is the knob.
     top_half, _ = fit(lambda h: figure2((by_decade, total_year), h), BLOCK_H, 200, 1)
     bottom_half, _ = fit(lambda h: figure3(gen, h), BLOCK_H, 200, 1)
+    parts2 = [(top_half, 0), (bottom_half, BLOCK_H + FIGURE_GAP)]
     path2 = OUT / "B1_page2_figures2_3.pdf"
-    a4_pdf([(top_half, 0), (bottom_half, BLOCK_H + FIGURE_GAP)], path2)
+    a4_pdf(parts2, path2)
+    a4_png(parts2, path2.with_suffix(".png"))
 
     for path in (path1, path2):
         check_a4_landscape(path)
-    print("saved", path1.name, "and", path2.name)
+    print("saved", path1.name, "and", path2.name, "(+ .png)")
 
 
 if __name__ == "__main__":
